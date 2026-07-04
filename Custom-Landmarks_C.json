@@ -1,0 +1,108 @@
+{
+    "name": "MVLMModel_Custom_ConfigC",
+    "n_gpu": 1,
+    "arch": {
+        "type": "MVLMModel",
+        "args": {
+            "n_landmarks": 23,
+            "n_features": 256,
+            "dropout_rate": 0.2,
+            "image_channels": "depth"
+        }
+    },
+    "data_loader": {
+        "type": "FaceDataLoader",
+        "args": {
+            "data_dir": "saved/custom_data/",
+            "heatmap_size": 256,
+            "image_size": 256,
+            "image_channels": "depth",
+            "n_views": 48,
+            "batch_size": 8,
+            "shuffle": true,
+            "validation_split": 0.2,
+            "num_workers": 8
+        }
+    },
+    "optimizer": {
+        "type": "Adam",
+        "args": {
+            "lr": 1e-4,
+            "weight_decay": 1e-5,
+            "amsgrad": true
+        }
+    },
+    "loss": "mse_loss",
+    "metrics": [
+        "mae",
+        "mse",
+        "loc_error",
+        "pck",
+        "rmse",
+        "pt0_err",
+        "pt1_err",
+        "pt2_err",
+        "pt3_err",
+        "pt4_err",
+        "pt5_err",
+        "pt6_err",
+        "pt7_err",
+        "pt8_err",
+        "pt9_err",
+        "pt10_err",
+        "pt11_err",
+        "pt12_err",
+        "pt13_err",
+        "pt14_err",
+        "pt15_err",
+        "pt16_err",
+        "pt17_err",
+        "pt18_err",
+        "pt19_err",
+        "pt20_err",
+        "pt21_err",
+        "pt22_err"
+    ],
+    "lr_scheduler": {
+        "type": "StepLR",
+        "args": {
+            "step_size": 20,
+            "gamma": 0.5
+        }
+    },
+    "trainer": {
+        "epochs": 100,
+        "save_dir": "saved/",
+        "save_period": 1,
+        "verbosity": 2,
+        "monitor": "min val_loss",
+        "early_stop": 20,
+        "tensorboard": true
+    },
+    "process_3d": {
+        "filter_view_lines": "quantile",
+        "heatmap_max_quantile": 0.5,
+        "heatmap_abs_threshold": 0.5,
+        "write_renderings": false,
+        "off_screen_rendering": true,
+        "min_x_angle": -40,
+        "max_x_angle": 40,
+        "min_y_angle": -80,
+        "max_y_angle": 80,
+        "min_z_angle": -20,
+        "max_z_angle": 20
+    },
+    "preparedata": {
+        "raw_data_dir": "TARAMALAR_SON/custom_raw/",
+        "processed_data_dir": "saved/custom_data/",
+        "off_screen_rendering": true
+    },
+    "pre-align": {
+        "align_center_of_mass": false,
+        "rot_x": 0,
+        "rot_y": 0,
+        "rot_z": 0,
+        "scale": 1,
+        "write_pre_aligned": false
+    }
+}

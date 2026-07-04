@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>MorphoMark · 3D Kraniyofasiyal Landmark Tespiti</title>
+  <meta name="description" content="3D yüz taramasından 23 anatomik kraniyofasiyal landmark'ı eğitilmiş modelle tahmin eder ve interaktif 3D olarak gösterir." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a0b0e'/%3E%3Cpath d='M16 6l10 10-10 10L6 16z' fill='none' stroke='%235b91d6' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23e9b04e'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+
+  <!-- ===================== UPLOAD SCREEN ===================== -->
+  <main id="screen-upload" class="screen active" aria-label="Tarama yükleme">
+    <div class="ambient" aria-hidden="true"></div>
+
+    <div class="upload-layout">
+      <!-- LEFT — upload -->
+      <div class="upload-left">
+        <header class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="26" height="26"><path d="M16 3l13 13-13 13L3 16z" fill="none" stroke="currentColor" stroke-width="1.6" opacity="0.9"/><circle cx="16" cy="16" r="3" fill="currentColor"/></svg>
+          </span>
+          <span class="brand-text">
+            <span class="brand-name">MorphoMark</span>
+            <span class="brand-sub">Kraniyofasiyal Landmark Tespiti</span>
+          </span>
+        </header>
+
+        <section class="upload-stage">
+          <div class="shell">
+            <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Tarama dosyası seç veya sürükle">
+              <span class="eyebrow">3D yüz analizi · 23 nokta</span>
+              <div class="dz-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M5 20h14"/></svg>
+              </div>
+              <h1>Bir tarama yükleyin</h1>
+              <p class="dz-lead">Bir <strong>.ply</strong> yüz taramasını buraya bırakın ya da seçin. Model 48 görünümden landmark'ları çıkarır.</p>
+              <button id="browse-btn" class="btn btn-primary" type="button">
+                <span>Tarama seç</span>
+                <span class="btn-chip" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </span>
+              </button>
+              <input id="file-input" type="file" accept=".ply" hidden />
+              <p id="upload-error" class="error-msg" role="alert"></p>
+            </div>
+          </div>
+          <p class="stage-foot">Sonuçlar mesh koordinat uzayında (mm) hesaplanır · yerel ve gizli</p>
+        </section>
+      </div>
+
+      <!-- RIGHT — floating face constellation -->
+      <div class="upload-right" aria-hidden="true">
+        <div id="hero-canvas" class="hero-canvas"></div>
+        <div class="hero-caption">
+          <span class="hero-dot"></span>
+          <span>23 anatomik landmark</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ===================== LOADING SCREEN ===================== -->
+  <section id="screen-loading" class="screen" aria-live="polite">
+    <div class="ambient" aria-hidden="true"></div>
+    <div class="loader-box">
+      <div class="orbit" aria-hidden="true"><span></span><span></span><span></span></div>
+      <h2>Landmark'lar tahmin ediliyor</h2>
+      <p id="loading-sub">Model 48 görünümü render edip çıkarım yapıyor.</p>
+      <p class="loading-note">GPU'da ~10–40 sn, CPU'da birkaç dakika sürebilir.</p>
+    </div>
+  </section>
+
+  <!-- ===================== VIEWER SCREEN ===================== -->
+  <section id="screen-viewer" class="screen" aria-label="3D sonuç görüntüleyici">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <span class="brand-mark sm" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="18" height="18"><path d="M16 3l13 13-13 13L3 16z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="16" cy="16" r="3" fill="currentColor"/></svg>
+        </span>
+        <span>MorphoMark</span>
+      </div>
+      <div class="topbar-actions">
+        <div class="size-control">
+          <label for="size-slider">Nokta</label>
+          <input id="size-slider" type="range" min="0.2" max="3" step="0.05" value="1" aria-label="Landmark nokta boyutu" />
+        </div>
+        <button id="toggle-labels" class="btn btn-ghost" type="button" aria-pressed="false">Tüm etiketler</button>
+        <button id="reset-view" class="btn btn-ghost" type="button">Görünümü sıfırla</button>
+        <button id="new-scan" class="btn btn-ghost" type="button">
+          <span>Yeni tarama</span>
+        </button>
+        <button id="go-classify" class="btn btn-accent" type="button">
+          <span>Sınıflandır</span>
+          <span class="btn-chip accent" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </span>
+        </button>
+      </div>
+    </header>
+
+    <div class="viewer-body">
+      <div id="canvas-wrap" class="canvas-wrap">
+        <div class="viewer-vignette" aria-hidden="true"></div>
+        <span class="viewer-hint" id="viewer-hint">döndür · yakınlaş · kaydır</span>
+      </div>
+
+      <aside class="side-panel" aria-label="Landmark listesi">
+        <div class="side-head">
+          <div class="side-title">
+            <h3>Landmark'lar</h3>
+            <span class="side-sub">anatomik noktalar · mm</span>
+          </div>
+          <span id="lm-count" class="badge">23</span>
+        </div>
+        <ul id="lm-list" class="lm-list"></ul>
+        <div class="side-foot">
+          <button id="download-txt" class="btn btn-outline" type="button">.txt</button>
+          <button id="download-json" class="btn btn-outline" type="button">.json</button>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ===================== CLASSIFICATION SCREEN ===================== -->
+  <section id="screen-classify" class="screen" aria-label="İskeletsel sınıf analizi">
+    <div class="ambient" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="topbar-brand">
+        <span class="brand-mark sm" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="18" height="18"><path d="M16 3l13 13-13 13L3 16z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="16" cy="16" r="3" fill="currentColor"/></svg>
+        </span>
+        <span>MorphoMark</span>
+        <span class="topbar-divider" aria-hidden="true"></span>
+        <span class="topbar-context">İskeletsel Sınıf Analizi</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="back-viewer" class="btn btn-ghost" type="button">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
+          <span>3B görünüme dön</span>
+        </button>
+        <button id="classify-new-scan" class="btn btn-ghost" type="button">Yeni tarama</button>
+      </div>
+    </header>
+
+    <div class="classify-body">
+      <div class="classify-stage">
+
+        <!-- intro / header -->
+        <div class="cls-head">
+          <h2 class="cls-title">İskeletsel sınıf tahmini</h2>
+          <p class="cls-lead">23 anatomik landmark üzerinden ortodontik iskeletsel ilişki (Sınıf&nbsp;I&nbsp;/&nbsp;II&nbsp;/&nbsp;III) sınıflandırılır.</p>
+          <div class="cls-meta" role="list">
+            <span class="cls-pill" role="listitem">
+              <span class="cls-pill-dot ok" aria-hidden="true"></span>
+              <span id="cls-lm-count">23</span> landmark hazır
+            </span>
+            <span class="cls-pill" role="listitem">Fold&nbsp;2 · Logistic Regression</span>
+          </div>
+        </div>
+
+        <!-- INPUT panel: gender + run -->
+        <div id="cls-input" class="cls-panel">
+          <fieldset class="cls-field">
+            <legend>Biyolojik cinsiyet</legend>
+            <p class="cls-field-hint">Model, cinsiyeti morfolojik bir öznitelik olarak kullanır.</p>
+            <div class="seg" role="radiogroup" aria-label="Biyolojik cinsiyet">
+              <button type="button" class="seg-opt" data-gender="F" role="radio" aria-checked="false">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5"/><path d="M12 14v7M9 18h6"/></svg>
+                <span>Kadın</span>
+              </button>
+              <button type="button" class="seg-opt" data-gender="M" role="radio" aria-checked="false">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="14" r="5"/><path d="M14.5 9.5L20 4M20 4h-5M20 4v5"/></svg>
+                <span>Erkek</span>
+              </button>
+            </div>
+          </fieldset>
+
+          <button id="run-classify" class="btn btn-accent cls-run" type="button" disabled>
+            <span class="cls-run-label">Analizi çalıştır</span>
+            <span class="cls-run-spin" aria-hidden="true"></span>
+          </button>
+          <p id="cls-error" class="error-msg" role="alert"></p>
+        </div>
+
+        <!-- RESULT panel -->
+        <div id="cls-result" class="cls-result" hidden>
+          <div class="verdict">
+            <div class="verdict-main">
+              <span class="verdict-eyebrow">Tahmin edilen sınıf</span>
+              <div class="verdict-class">
+                <span id="verdict-roman" class="verdict-roman">II</span>
+                <div class="verdict-text">
+                  <span id="verdict-label" class="verdict-label">Sınıf II</span>
+                  <span id="verdict-desc" class="verdict-desc">Retrognatik eğilim</span>
+                </div>
+              </div>
+            </div>
+            <div class="verdict-conf">
+              <span class="verdict-conf-num" id="verdict-conf-num">73%</span>
+              <span class="verdict-conf-cap">güven</span>
+            </div>
+          </div>
+
+          <p id="verdict-note" class="verdict-note"></p>
+
+          <div class="dist">
+            <div class="dist-head">
+              <span>Olasılık dağılımı</span>
+              <span class="dist-sub">softmax · 3 sınıf</span>
+            </div>
+            <ul id="dist-list" class="dist-list"></ul>
+          </div>
+
+          <div class="cls-result-foot">
+            <button id="cls-rerun" class="btn btn-ghost" type="button">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>
+              <span>Cinsiyeti değiştir</span>
+            </button>
+            <button id="cls-download" class="btn btn-outline" type="button">Raporu indir (.json)</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

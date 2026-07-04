@@ -1,0 +1,12 @@
+# MorphoMark web uygulaması (app/) için ek bağımlılıklar.
+# Pipeline'ın kendi bağımlılıkları (torch, vtk, numpy, scipy, scikit-image,
+# imageio, matplotlib, pillow) ZATEN kurulu varsayılır.
+fastapi
+uvicorn[standard]
+python-multipart
+
+# İskeletsel sınıf sınıflandırması (classification_models/fold2_*.joblib).
+# joblib modelleri scikit-learn 1.8.0 ile kaydedildi; farklı bir sürüm
+# InconsistentVersionWarning verir ve sonuçları geçersiz kılabilir — sabit tut.
+scikit-learn==1.8.0
+joblib
